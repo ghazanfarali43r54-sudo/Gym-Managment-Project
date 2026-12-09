@@ -1,140 +1,10 @@
-
 "use client";
 
-import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import AdminShell from "@/components/admin/AdminShell";
 import { Loader2, Save, AlertCircle } from "lucide-react";
-
-const API_BASE =
-  process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:5001";
-
-const PLANS_URL = `${API_BASE}/api/membership-plans`;
-const FEATURES_URL = `${API_BASE}/api/features`;
-
-type Feature = {
-  _id: string;
-  name: string;
-  description?: string;
-  category?: string;
-  status?: string;
-};
-
-type DurationUnit = "day" | "week" | "month";
-
-type MembershipPlan = {
-  _id: string;
-  name: string;
-  description?: string;
-  price: number;
-  duration: {
-    value: number;
-    unit: DurationUnit;
-  };
-  features: (string | Feature)[];
-  status: "active" | "inactive";
-};
-
-type FormState = {
-  name: string;
-  description: string;
-  price: string;
-  durationValue: string;
-  durationUnit: DurationUnit;
-  features: string[];
-  status: "active" | "inactive";
-};
-
-const initialForm: FormState = {
-  name: "",
-  description: "",
-  price: "",
-  durationValue: "",
-  durationUnit: "month",
-  features: [],
-  status: "active",
-};
-
-const PLAN_NAME_PATTERN = /^[\p{L}\p{M}][\p{L}\p{M} .,'&()\-]*$/u;
-const MAX_NAME_LENGTH = 80;
-const MAX_DESCRIPTION_LENGTH = 500;
-
-function isValidPlanName(value: string) {
-  const name = value.trim();
-  return (
-    name.length > 0 &&
-    name.length <= MAX_NAME_LENGTH &&
-    PLAN_NAME_PATTERN.test(name)
-  );
-}
-
-function hasValidTextContent(value: string) {
-  return !/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/.test(value);
-}
-
-function getHeaders(): HeadersInit {
-  const headers: Record<string, string> = {
-    "Content-Type": "application/json",
-  };
-
-  if (typeof window !== "undefined") {
-    const token = localStorage.getItem("token");
-
-    if (token) {
-      headers.Authorization = `Bearer ${token}`;
-    }
-  }
-
-  return headers;
-}
-
-async function apiRequest<T>(
-  url: string,
-  options: RequestInit = {}
-): Promise<T> {
-  const response = await fetch(url, {
-    ...options,
-    headers: {
-      ...getHeaders(),
-      ...(options.headers ?? {}),
-    },
-    credentials: "include",
-  });
-
-  const body = await response.json().catch(() => null);
-
-  if (!response.ok) {
-    throw new Error(
-      body?.message || body?.error || `Request failed (${response.status})`
-    );
-  }
-
-  return body as T;
-}
-
-function unwrap<T>(body: any, keys: string[]): T {
-  if (body == null) return body;
-
-  if (Array.isArray(body)) return body as T;
-
-  for (const key of keys) {
-    if (body[key] !== undefined) {
-      return body[key] as T;
-    }
-  }
-
-  return body as T;
-}
-
-function getFeatureIds(features: unknown): string[] {
-  if (!Array.isArray(features)) return [];
-
-  return features
-    .map((feature) =>
-      typeof feature === "string" ? feature : feature?._id
-    )
-    .filter(Boolean);
-}
+import { useMembershipForm } from "@/hooks/membershiphooks/useMembershipForm";
+import type { DurationUnit } from "@/types/admin/memberships/membership.types";
 
 type MembershipFormProps = {
   planId?: string;
@@ -142,176 +12,7 @@ type MembershipFormProps = {
 
 export default function MembershipForm({ planId = "" }: MembershipFormProps) {
   const router = useRouter();
-  const isEdit = Boolean(planId);
-
-  const [form, setForm] = useState<FormState>(initialForm);
-  const [features, setFeatures] = useState<Feature[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState("");
-  const [featureError, setFeatureError] = useState("");
-
-  useEffect(() => {
-    async function loadFormData() {
-      setLoading(true);
-      setError("");
-      setFeatureError("");
-
-      try {
-        const featureResponse = await apiRequest<any>(FEATURES_URL);
-        const featureList = unwrap<Feature[]>(featureResponse, [
-          "data",
-          "features",
-        ]);
-
-        setFeatures(
-          Array.isArray(featureList)
-            ? featureList.filter(
-                (feature) => feature.status !== "inactive"
-              )
-            : []
-        );
-
-        if (isEdit) {
-          const plansResponse = await apiRequest<any>(PLANS_URL);
-          const plans = unwrap<MembershipPlan[]>(plansResponse, [
-            "data",
-            "plans",
-            "membershipPlans",
-          ]);
-
-          const plan = Array.isArray(plans)
-            ? plans.find((item) => item._id === planId)
-            : null;
-
-          if (!plan) {
-            throw new Error("Membership plan not found.");
-          }
-
-          setForm({
-            name: plan.name ?? "",
-            description: plan.description ?? "",
-            price: String(plan.price ?? ""),
-            durationValue: String(plan.duration?.value ?? 1),
-            durationUnit: plan.duration?.unit ?? "month",
-            features: getFeatureIds(plan.features),
-            status: plan.status ?? "active",
-          });
-        } else {
-          // The add route can reuse this component after an edit route.
-          // Reset explicitly so a new plan never inherits the previous plan.
-          setForm(initialForm);
-        }
-      } catch (err) {
-        setError(
-          err instanceof Error
-            ? err.message
-            : "Could not load membership form."
-        );
-      } finally {
-        setLoading(false);
-      }
-    }
-
-    loadFormData();
-  }, [isEdit, planId]);
-
-  function updateField<K extends keyof FormState>(
-    field: K,
-    value: FormState[K]
-  ) {
-    setForm((current) => ({
-      ...current,
-      [field]: value,
-    }));
-  }
-
-  function toggleFeature(featureId: string) {
-    setForm((current) => ({
-      ...current,
-      features: current.features.includes(featureId)
-        ? current.features.filter((id) => id !== featureId)
-        : [...current.features, featureId],
-    }));
-  }
-
-  async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    setError("");
-
-    const price = Number(form.price);
-    const durationValue = Number(form.durationValue);
-
-    if (!form.name.trim()) {
-      setError("Please enter the membership plan name.");
-      return;
-    }
-
-    if (!isValidPlanName(form.name)) {
-      setError("Plan name must be 1–80 characters and use letters, spaces, or basic punctuation only (no numbers).");
-      return;
-    }
-
-    if (
-      form.description.length > MAX_DESCRIPTION_LENGTH ||
-      !hasValidTextContent(form.description)
-    ) {
-      setError("Description must be 500 characters or fewer and cannot contain control characters.");
-      return;
-    }
-
-    if (
-      !/^\d+(?:\.\d{1,2})?$/.test(form.price) ||
-      !Number.isFinite(price) ||
-      price < 0
-    ) {
-      setError("Price must be a non-negative amount with no more than two decimal places.");
-      return;
-    }
-
-    if (
-      !/^\d+$/.test(form.durationValue) ||
-      !Number.isSafeInteger(durationValue) ||
-      durationValue < 1
-    ) {
-      setError("Duration must be a positive whole number.");
-      return;
-    }
-
-    const payload = {
-      name: form.name.trim(),
-      description: form.description.trim(),
-      price,
-      duration: {
-        value: durationValue,
-        unit: form.durationUnit,
-      },
-      features: form.features,
-      status: form.status,
-    };
-
-    setSaving(true);
-
-    try {
-      await apiRequest(
-        isEdit ? `${PLANS_URL}/${planId}` : PLANS_URL,
-        {
-          method: isEdit ? "PUT" : "POST",
-          body: JSON.stringify(payload),
-        }
-      );
-
-      router.push("/admin/membership");
-    } catch (err) {
-      setError(
-        err instanceof Error
-          ? err.message
-          : "Could not save membership plan."
-      );
-    } finally {
-      setSaving(false);
-    }
-  }
+  const { isEdit, form, features, loading, saving, error, featureError, setError, updateField, toggleFeature, handleSubmit } = useMembershipForm(planId);
 
   return (
     <AdminShell>
@@ -362,7 +63,7 @@ export default function MembershipForm({ planId = "" }: MembershipFormProps) {
 
                   <input
                     required
-                    maxLength={MAX_NAME_LENGTH}
+                    maxLength={80}
                     autoComplete="off"
                     aria-describedby="plan-name-help"
                     value={form.name}
@@ -384,7 +85,7 @@ export default function MembershipForm({ planId = "" }: MembershipFormProps) {
 
                   <textarea
                     rows={4}
-                    maxLength={MAX_DESCRIPTION_LENGTH}
+                    maxLength={500}
                     aria-describedby="plan-description-help"
                     value={form.description}
                     onChange={(e) =>
@@ -394,7 +95,7 @@ export default function MembershipForm({ planId = "" }: MembershipFormProps) {
                     className="w-full resize-y rounded-xl border border-[#E9DDE0] px-4 py-3 outline-none focus:border-[#721D35]"
                   />
                   <p id="plan-description-help" className="mt-1 text-xs text-[#866F74]">
-                    Up to {MAX_DESCRIPTION_LENGTH} characters.
+                    Up to 500 characters.
                   </p>
                 </div>
               </section>

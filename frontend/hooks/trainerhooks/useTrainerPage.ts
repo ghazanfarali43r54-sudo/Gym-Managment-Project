@@ -7,6 +7,7 @@ import type { ChangeEvent, FormEvent } from "react";
 import type { Trainer, TrainerForm } from "@/types/trainer.types";
 
 import { useTrainers } from "@/hooks/trainerhooks/useTrainers";
+import { getTrainerDetails } from "@/features/trainers/trainerDetailsApi";
 
 import {
   validateTrainerForm,
@@ -18,6 +19,8 @@ import {
 export function useTrainerPage() {
   const router = useRouter();
   const searchParams = useSearchParams();
+  const view = searchParams.get("view");
+  const trainerId = searchParams.get("id");
 
   const {
     trainers,
@@ -35,7 +38,7 @@ export function useTrainerPage() {
     saveTrainerData,
     deleteTrainerData,
     changeTrainerStatus,
-  } = useTrainers();
+  } = useTrainers(view !== "edit");
 
   const [formDraft, setFormDraft] = useState<{
     key: string;
@@ -47,6 +50,7 @@ export function useTrainerPage() {
   const [photoError, setPhotoError] = useState("");
   const [deleteTrainer, setDeleteTrainer] = useState<Trainer | null>(null);
   const [today] = useState(() => new Date().toISOString().slice(0, 10));
+  const [directEditTrainer, setDirectEditTrainer] = useState<Trainer | null>(null);
 
   //updateField function
   const updateField = (field: string, value: string) => {
@@ -67,9 +71,6 @@ export function useTrainerPage() {
     return undefined;
   };
 
-  const view = searchParams.get("view");
-  const trainerId = searchParams.get("id");
-
   // Current URL state
   const formKey = view === "edit" ? `edit:${trainerId}` : "add";
 
@@ -77,8 +78,39 @@ export function useTrainerPage() {
   const editingTrainer = useMemo(() => {
     if (view !== "edit" || !trainerId) return null;
 
-    return trainers.find((trainer) => trainer.id === trainerId) ?? null;
-  }, [view, trainerId, trainers]);
+    return trainers.find((trainer) => trainer.id === trainerId) ?? directEditTrainer;
+  }, [view, trainerId, trainers, directEditTrainer]);
+
+  useEffect(() => {
+    if (view !== "edit" || !trainerId || trainers.some((t) => t.id === trainerId)) return;
+
+    let active = true;
+    setDirectEditTrainer(null);
+    void getTrainerDetails(trainerId).then(({ trainer, details }) => {
+      if (!active) return;
+      const item = trainer as Record<string, unknown>;
+      const profile = details as Record<string, unknown>;
+      setDirectEditTrainer({
+        id: String(item._id ?? trainerId),
+        name: String(item.name ?? ""),
+        email: String(item.email ?? ""),
+        phone: String(item.phone ?? ""),
+        photo: String(item.photo ?? ""),
+        gender: String(item.gender ?? ""),
+        dateOfBirth: item.dateOfBirth ? String(item.dateOfBirth).slice(0, 10) : "",
+        address: (profile.address ?? item.address ?? { street: "", city: "", country: "" }) as Trainer["address"],
+        specialization: String(profile.specialization ?? ""),
+        experience: Number(profile.experience ?? 0),
+        status: item.status === "active" ? "Active" : "Inactive",
+        memberLimit: Number(profile.memberLimit ?? 20),
+        assignedMemberCount: 0,
+      });
+    }).catch((error: unknown) => {
+      if (active) setErrorMessage(error instanceof Error ? error.message : "Could not load trainer");
+    });
+
+    return () => { active = false; };
+  }, [view, trainerId, trainers, setErrorMessage]);
 
   // Modal visibility comes from URL
   const modalOpen =
@@ -91,6 +123,21 @@ export function useTrainerPage() {
       : view === "edit" && editingTrainer
       ? buildTrainerForm(editingTrainer)
       : emptyTrainerForm;
+
+  // The details page can open edit mode directly through the URL, without
+  // calling openEditModal. Keep the photo preview in sync when that trainer
+  // becomes available (including after the trainer list finishes loading).
+  useEffect(() => {
+    if (view === "edit" && editingTrainer) {
+      setPhoto(editingTrainer.photo || "");
+      setSelectedPhoto(null);
+      setPhotoRemoved(false);
+      setPhotoError("");
+    } else if (view === "add") {
+      setPhoto("");
+    }
+  }, [view, trainerId, editingTrainer?.id]);
+
   // Default URL view
   useEffect(() => {
     if (!view) {

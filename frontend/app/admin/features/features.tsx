@@ -232,14 +232,14 @@ export default function FeaturesPage() {
                           onClick={() =>
                             router.push(`/admin/features/Edit/${feature._id}`)
                           }
-                          className="font-medium text-[#721D35] hover:text-[#541629]"
+                          className="rounded-full bg-[#721D35]/10 px-3 py-1.5 text-sm font-semibold text-[#721D35] transition hover:bg-[#721D35] hover:text-white"
                         >
                           Edit
                         </button>
 
                         <button
                           onClick={() => setDeleteId(feature._id)}
-                          className="font-medium text-red-600 hover:text-red-800"
+                          className="rounded-full bg-red-50 px-3 py-1.5 text-sm font-semibold text-red-600 transition hover:bg-red-600 hover:text-white"
                         >
                           Delete
                         </button>

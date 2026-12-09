@@ -11,7 +11,7 @@ import {
   updateTrainerStatus as updateTrainerStatusRequest,
 } from "@/features/trainers/trainerApis";
 
-export function useTrainers() {
+export function useTrainers(loadInitially = true) {
   const [trainers, setTrainers] = useState<Trainer[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -120,6 +120,11 @@ export function useTrainers() {
 
   // Initial API call
   useEffect(() => {
+    if (!loadInitially) {
+      setLoading(false);
+      return;
+    }
+
     let isMounted = true;
 
     const loadTrainers = async () => {
@@ -148,7 +153,7 @@ export function useTrainers() {
     return () => {
       isMounted = false;
     };
-  }, []);
+  }, [loadInitially]);
 
   // Search and status filtering
   const filteredTrainers = useMemo(() => {

@@ -1,5 +1,5 @@
 
-import MembershipForm from "../../MembershipForm";
+import MembershipForm from "@/components/admin/memberships/MembershipForm";
 
 // This edit page loads membership data after the admin shell hydrates.
 export const instant = false;

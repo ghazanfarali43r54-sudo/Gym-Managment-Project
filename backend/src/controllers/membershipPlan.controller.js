@@ -28,6 +28,43 @@ exports.getMembershipPlans = async (req, res) => {
   }
 };
 
+// GET /api/membership-plans/subscribers
+exports.getMembershipPlanSubscribers = async (req, res) => {
+  try {
+    const profiles = await Member.find({
+      isDeleted: { $ne: true },
+      membershipPlans: { $exists: true, $ne: [] },
+    })
+      .populate("memberId", "name email phone photo status role isDeleted")
+      .select("membershipPlans memberId")
+      .lean();
+
+    const subscribersByPlan = {};
+    for (const profile of profiles) {
+      const member = profile.memberId;
+      if (!member || member.role !== "member" || member.isDeleted || member.status === "rejected") {
+        continue;
+      }
+
+      for (const plan of profile.membershipPlans || []) {
+        const planId = String(plan);
+        (subscribersByPlan[planId] ||= []).push({
+          id: String(member._id),
+          name: member.name,
+          email: member.email,
+          phone: member.phone || "",
+          photo: member.photo || "",
+          status: member.status,
+        });
+      }
+    }
+
+    return res.json({ success: true, data: subscribersByPlan });
+  } catch (error) {
+    return res.status(500).json({ message: error.message });
+  }
+};
+
 // UPDATE
 exports.updateMembershipPlan = async (req, res) => {
   try {
