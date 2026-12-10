@@ -11,6 +11,7 @@ const membershipPlanRoutes = require("./routes/membershipPlan");
 const features = require("./routes/features");
 const bodyMeasurementRoutes = require("./routes/bodyMeasurementRoutes");
 const fitnessAssessmentRoutes = require("./routes/fitnessAssessmentRoutes");
+const attendanceRoutes = require("./routes/attendanceRoutes");
 const { verifyEmailConnection } = require("./utils/sendEmail");
 
 verifyEmailConnection();///use for checking Gmail SMTP connection 
@@ -28,6 +29,7 @@ app.use("/api/membership-plans", membershipPlanRoutes);
 app.use("/api/features", features);
 app.use("/api/body-measurements", bodyMeasurementRoutes);
 app.use("/api/fitness-assessments", fitnessAssessmentRoutes);
+app.use("/api/admin/attendance", attendanceRoutes);
 
 
 
