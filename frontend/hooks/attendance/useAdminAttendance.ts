@@ -16,7 +16,7 @@ function localDateValue(date = new Date()) {
 
 export function useAdminAttendance() {
   const [records, setRecords] = useState<AttendanceRecord[]>([]);
-  const [date, setDate] = useState(localDateValue);
+  const [date, setDate] = useState("");
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
   const [loading, setLoading] = useState(true);
@@ -25,7 +25,15 @@ export function useAdminAttendance() {
   const [refreshKey, setRefreshKey] = useState(0);
 
   useEffect(() => {
+    // Resolve the gym user's local date after hydration to keep server markup stable.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setDate(localDateValue());
+  }, []);
+
+  useEffect(() => {
     let active = true;
+    if (!date) return;
+
     const load = async () => {
       // The loading state is tied to this date-specific request lifecycle.
       // eslint-disable-next-line react-hooks/set-state-in-effect

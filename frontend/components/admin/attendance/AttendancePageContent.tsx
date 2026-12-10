@@ -20,7 +20,7 @@ function formatTime(value: string | null) {
 }
 
 function formatDate(value: string) {
-  return new Intl.DateTimeFormat(undefined, {
+  return new Intl.DateTimeFormat("en-US", {
     weekday: "long",
     month: "long",
     day: "numeric",
@@ -134,7 +134,7 @@ export default function AttendancePageContent() {
             <div className="flex flex-col gap-4 border-b border-[#f0eae8] p-5 sm:p-6 lg:flex-row lg:items-center lg:justify-between">
               <div>
                 <h2 className="text-base font-bold text-[#292323]">Daily attendance</h2>
-                <p className="mt-1 text-sm text-slate-500">{formatDate(attendance.date)} <span className="mx-1 text-slate-300">·</span> {attendance.records.length} active members</p>
+                <p className="mt-1 text-sm text-slate-500">{attendance.date ? formatDate(attendance.date) : "Loading date…"} <span className="mx-1 text-slate-300">·</span> {attendance.records.length} active members</p>
               </div>
               <div className="grid gap-2 sm:grid-cols-[180px_minmax(240px,1fr)] lg:w-[520px]">
                 <label className="sr-only" htmlFor="attendance-date">Attendance date</label>
