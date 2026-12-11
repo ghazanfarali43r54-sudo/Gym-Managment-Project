@@ -58,6 +58,9 @@ function toRequest(user, profile = {}) {
     phone: user.phone,
     photo: user.photo || "",
     status: user.status,
+    message: profile.message || "",
+    reviewedAt: user.status === "pending" ? null : user.updatedAt,
+    rejectReason: profile.rejectReason || "",
     gender: user.gender || "",
     dateOfBirth: user.dateOfBirth || null,
     address: profile.address || { street: "", city: "", country: "" },
@@ -765,24 +768,36 @@ exports.deleteRequest = async (req, res) => {
 
     const user = await User.findOne({
       _id: req.params.id,
-      role: "member",
+      role: { $in: REQUEST_ROLES },
       isDeleted: { $ne: true },
     });
 
     if (!user) {
-      return res.status(404).json({ message: "Member not found" });
+      return res.status(404).json({ message: "User not found" });
     }
 
-    // Remove records owned by this member before removing the account.
-    await Promise.all([
-      Member.deleteMany({ memberId: user._id }),
-      BodyMeasurement.deleteMany({ memberId: user._id }),
-      FitnessAssessment.deleteMany({ memberId: user._id }),
-    ]);
+    if (user.role === "trainer") {
+      const assignedMemberCount = await Member.countDocuments({
+        assignedTrainer: user._id,
+      });
+      if (assignedMemberCount > 0) {
+        return res.status(409).json({
+          message: `This trainer has ${assignedMemberCount} assigned member(s). Reassign them before deleting this trainer.`,
+        });
+      }
+      await TrainerData.deleteMany({ trainerId: user._id });
+    } else {
+      // Remove records owned by this member before removing the account.
+      await Promise.all([
+        Member.deleteMany({ memberId: user._id }),
+        BodyMeasurement.deleteMany({ memberId: user._id }),
+        FitnessAssessment.deleteMany({ memberId: user._id }),
+      ]);
+    }
 
-    await User.deleteOne({ _id: user._id, role: "member" });
+    await User.deleteOne({ _id: user._id, role: user.role });
 
-    return res.json({ message: "Member deleted successfully" });
+    return res.json({ message: "User deleted successfully" });
   } catch (err) {
     console.log("Delete request error:", err.message);
     return res.status(500).json({ message: "Server error" });

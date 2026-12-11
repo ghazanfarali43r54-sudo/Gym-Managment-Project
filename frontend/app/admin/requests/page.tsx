@@ -8,6 +8,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { useRouter } from "next/navigation";
 import AdminShell, { Icon } from "@/components/admin/AdminShell";
 import { apiFetch } from "@/lib/api";
 
@@ -216,6 +217,7 @@ function ActionModal({
 /* ================= PAGE ================= */
 
 export default function RequestsPage() {
+  const router = useRouter();
   const [tab, setTab] = useState<Status>("pending");
   const [search, setSearch] = useState("");
   const [query, setQuery] = useState("");
@@ -225,8 +227,6 @@ export default function RequestsPage() {
   const [items, setItems] = useState<RequestItem[]>([]);
   const [total, setTotal] = useState(0);
   const [pages, setPages] = useState(1);
-  // const [roleFilter, setRoleFilter] = useState<"all" | "member" | "trainer">("all");
-
   const [counts, setCounts] = useState<Counts>({
     pending: 0,
     active: 0,
@@ -245,6 +245,9 @@ export default function RequestsPage() {
     mode: "accept" | "reject";
     target: RequestItem;
   } | null>(null);
+
+  const [deleteTarget, setDeleteTarget] = useState<RequestItem | null>(null);
+  const [deleting, setDeleting] = useState(false);
 
   const [busy, setBusy] = useState(false);
 
@@ -285,6 +288,8 @@ export default function RequestsPage() {
 
   const loadList = useCallback(async () => {
     const id = ++latest.current;
+    setLoading(true);
+    setError("");
 
     try {
       const { ok, data } = await apiFetch(
@@ -397,6 +402,37 @@ export default function RequestsPage() {
     } finally {
       setBusy(false);
     }
+  }
+
+  async function confirmDelete() {
+    if (!deleteTarget) return;
+    setDeleting(true);
+    try {
+      const { ok, data } = await apiFetch(
+        `/api/admin/requests/${encodeURIComponent(deleteTarget.id)}`,
+        { method: "DELETE" }
+      );
+      if (!ok) {
+        notify("error", data.message || "Could not delete this user.");
+        return;
+      }
+      notify("success", `${deleteTarget.name} deleted`);
+      setDeleteTarget(null);
+      await Promise.all([loadList(), loadCounts()]);
+    } catch {
+      notify("error", "Server se connect nahi ho paya.");
+    } finally {
+      setDeleting(false);
+    }
+  }
+
+  function openAcceptedUser(user: RequestItem) {
+    if (user.status !== "active") return;
+    router.push(
+      user.role === "trainer"
+        ? `/admin/trainers/${encodeURIComponent(user.id)}/dashboard`
+        : `/admin/members?member=${encodeURIComponent(user.id)}`
+    );
   }
 
   /* ================= UI ================= */
@@ -599,7 +635,21 @@ export default function RequestsPage() {
             {items.map((r, i) => (
               <li
                 key={r.id}
-                className="flex flex-col gap-5 rounded-3xl bg-white p-5 shadow-[0_2px_16px_rgba(128,0,32,0.06)] ring-1 ring-[#800020]/5 sm:p-6 lg:flex-row lg:items-center"
+                onClick={(event) => {
+                  if ((event.target as HTMLElement).closest("button, a")) return;
+                  openAcceptedUser(r);
+                }}
+                onKeyDown={(event) => {
+                  if (event.target !== event.currentTarget) return;
+                  if (event.key === "Enter" || event.key === " ") {
+                    event.preventDefault();
+                    openAcceptedUser(r);
+                  }
+                }}
+                role={r.status === "active" ? "link" : undefined}
+                tabIndex={r.status === "active" ? 0 : undefined}
+                aria-label={r.status === "active" ? `Open ${r.name}'s dashboard` : undefined}
+                className={`flex flex-col gap-5 rounded-3xl bg-white p-5 shadow-[0_2px_16px_rgba(128,0,32,0.06)] ring-1 ring-[#800020]/5 sm:p-6 lg:flex-row lg:items-center ${r.status === "active" ? "cursor-pointer transition hover:ring-[#800020]/25 focus:outline-none focus:ring-2 focus:ring-[#800020]" : ""}`}
               >
                 {/* AVATAR */}
 
@@ -746,6 +796,12 @@ export default function RequestsPage() {
                       >
                         Accept instead
                       </button>
+                      <button
+                        onClick={() => setDeleteTarget(r)}
+                        className="rounded-xl px-5 py-2 text-xs font-bold text-rose-700 ring-1 ring-rose-200 transition hover:bg-rose-50"
+                      >
+                        Delete
+                      </button>
                     </>
                   )}
                 </div>
@@ -804,6 +860,19 @@ export default function RequestsPage() {
       </div>
 
       {/* ================= MODAL ================= */}
+
+      {deleteTarget && (
+        <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm" onClick={() => !deleting && setDeleteTarget(null)}>
+          <div role="dialog" aria-modal="true" aria-labelledby="delete-request-title" onClick={(event) => event.stopPropagation()} className="w-full max-w-sm rounded-3xl bg-white p-6 shadow-2xl">
+            <h2 id="delete-request-title" className="text-lg font-extrabold text-[#800020]">Delete rejected user?</h2>
+            <p className="mt-2 text-sm text-[#800020]/70">This permanently deletes <b>{deleteTarget.name}</b>&apos;s {deleteTarget.role} account and its profile.</p>
+            <div className="mt-6 flex gap-3">
+              <button onClick={() => setDeleteTarget(null)} disabled={deleting} className="flex-1 rounded-xl px-4 py-2.5 text-sm font-bold text-[#800020] ring-1 ring-[#800020]/20 disabled:opacity-50">Cancel</button>
+              <button onClick={() => void confirmDelete()} disabled={deleting} className="flex-1 rounded-xl bg-rose-600 px-4 py-2.5 text-sm font-bold text-white hover:bg-rose-700 disabled:opacity-50">{deleting ? "Deleting..." : "Delete user"}</button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {action && (
         <ActionModal
