@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 
 import { API_URL } from "@/lib/api";
@@ -260,9 +261,7 @@ export default function NavbarAuth() {
   /* ================= BUTTON ACTION ================= */
 
   function handleButton() {
-    if (view === "loading" || view === "guest") {
-      router.push("/login");
-    } else if (view === "pending") {
+    if (view === "pending") {
       setModal("pendingInfo");
     } else if (view === "approved") {
       setModal("login");
@@ -450,13 +449,12 @@ export default function NavbarAuth() {
     );
   } else {
     button = (
-      <button
-        type="button"
-        onClick={handleButton}
+      <Link
+        href="/login"
         className={`${base} bg-[#800020] text-white hover:bg-[#5e0018]`}
       >
         Login
-      </button>
+      </Link>
     );
   }
 

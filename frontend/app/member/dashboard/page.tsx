@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { getMemberDashboard } from "@/features/memberApi";
 import { useSettings } from "@/lib/SettingsContext";
 import { getMember, clearMember, type MemberUser } from "@/lib/memberAuth";
+import MemberClasses from "@/components/member/MemberClasses";
 
 type DashboardUser = MemberUser & {
   phone?: string;
@@ -332,40 +333,7 @@ export default function MemberDashboard() {
           </section>
 
           {/* MEMBERSHIP + PROFILE */}
-          <section className="grid grid-cols-1 xl:grid-cols-2 gap-5">
-            {/* MEMBERSHIP */}
-            <div
-              id="membership"
-              className="bg-[#FFFDF9] rounded-2xl border border-[#E8D8CF] overflow-hidden shadow-sm"
-            >
-              <div className="bg-gradient-to-r from-[#641629] to-[#831F3C] text-white px-6 py-4">
-                <h2 className="font-bold text-lg">♛ My Membership</h2>
-              </div>
-            </div>
-
-            {/* PROFILE */}
-            <div className="bg-[#FFFDF9] rounded-2xl border border-[#E8D8CF] overflow-hidden shadow-sm">
-              <div className="bg-gradient-to-r from-[#641629] to-[#831F3C] text-white px-6 py-4">
-                <h2 className="font-bold text-lg">♙ My Profile</h2>
-              </div>
-
-              <div className="p-6 space-y-4">
-                <ProfileRow label="Full Name" value={user.name} />
-
-                <ProfileRow label="Email" value={user.email} />
-
-                <ProfileRow
-                  label="Phone"
-                  value={user.phone || "Not provided"}
-                />
-
-                <ProfileRow
-                  label="Account Status"
-                  value={user.status || "Unknown"}
-                />
-              </div>
-            </div>
-          </section>
+         <MemberClasses />
 
           <section className="grid grid-cols-1 xl:grid-cols-2 gap-5">
             {/* UPCOMING CLASSES */}

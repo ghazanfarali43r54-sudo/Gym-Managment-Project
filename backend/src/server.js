@@ -13,6 +13,7 @@ const bodyMeasurementRoutes = require("./routes/bodyMeasurementRoutes");
 const fitnessAssessmentRoutes = require("./routes/fitnessAssessmentRoutes");
 const attendanceRoutes = require("./routes/attendanceRoutes");
 const { verifyEmailConnection } = require("./utils/sendEmail");
+const classRoutes = require("./routes/classRoutes");    
 
 verifyEmailConnection();///use for checking Gmail SMTP connection 
 const app = express();
@@ -30,7 +31,7 @@ app.use("/api/features", features);
 app.use("/api/body-measurements", bodyMeasurementRoutes);
 app.use("/api/fitness-assessments", fitnessAssessmentRoutes);
 app.use("/api/admin/attendance", attendanceRoutes);
-
+app.use("/api/classes", classRoutes);
 
 
 const PORT = process.env.PORT || 5001;

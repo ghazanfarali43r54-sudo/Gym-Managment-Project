@@ -44,3 +44,11 @@ exports.adminOnly = (req, res, next) => {
   }
   next();
 };
+
+// Guard 3: kya yeh banda member hai?
+exports.memberOnly = (req, res, next) => {
+  if (req.user.role !== "member") {
+    return res.status(403).json({ message: "Member access only" });
+  }
+  next();
+};

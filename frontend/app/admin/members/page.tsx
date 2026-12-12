@@ -9,6 +9,7 @@ import MemberFitnessEntry from "@/components/member/MemberFitnessEntry";
 import { useAdminMembers } from "@/hooks/memberHooks";
 import { useSettings } from "@/lib/SettingsContext";
 
+
 function MembersPageContent() {
   const { settings } = useSettings();
   const gymName = settings?.general?.gymName || "Gym Management";
